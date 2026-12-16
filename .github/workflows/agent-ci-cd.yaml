@@ -18,7 +18,7 @@ on:
 permissions: {}
 env:
   CATALOG_REPOSITORY: Purna88836/Agent-CICD-Catalog
-  CATALOG_REF: 6a4960443576a6fdbccc585d85b943682919d934
+  CATALOG_REF: 0f1a2e74db8f579425bc06f96511c2323b99072f
   CATALOG_ROOT: '${{ github.workspace }}/catalog'
 concurrency:
   group: 'agentic-cicd-${{ (github.event.issue.number || inputs.issue_number) && format(''feature/issue-{0}'', github.event.issue.number || inputs.issue_number) || github.ref_name }}'
