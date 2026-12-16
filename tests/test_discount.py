@@ -1,3 +1,5 @@
+"""Boundary checks for the synthetic discount demo."""
+
 import pytest
 
 from src.discount import validate_discount
