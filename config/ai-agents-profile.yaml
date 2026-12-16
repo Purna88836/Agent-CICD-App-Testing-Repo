@@ -4,7 +4,7 @@ project:
   name: Synthetic Discount Demo
 catalog:
   repository: Purna88836/Agent-CICD-Catalog
-  ref: 3b90063ff321d045bfe983846234121dbbe5f944
+  ref: d729b1c12d15ea0f88f11bf4c31228aa240da3b4
 agents:
   pre_deploy:
     - {id: taskcompliance, enabled: true}
