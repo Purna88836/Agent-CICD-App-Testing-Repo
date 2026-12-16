@@ -1,4 +1,4 @@
-"""Boundary checks for the synthetic discount demo."""
+"""Acceptance tests for the 25 percent discount cap."""
 
 import pytest
 
