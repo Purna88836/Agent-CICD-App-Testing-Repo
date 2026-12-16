@@ -12,13 +12,13 @@ on:
         description: 'Open GitHub task number; required for a normal run'
         type: string
       copilot_probe:
-        description: 'Test built-in Copilot access only; no issue, PR, approval or deployment'
+        description: 'Test built-in Copilot access without an issue or deployment'
         type: boolean
         default: false
 permissions: {}
 env:
   CATALOG_REPOSITORY: Purna88836/Agent-CICD-Catalog
-  CATALOG_REF: a98979e607902bdb5f56c7b9996d0e0e98e8143c
+  CATALOG_REF: 1edeaaf62b5e7a4539d8646bc354cd891d1b1385
   CATALOG_ROOT: '${{ github.workspace }}/catalog'
 concurrency:
   group: 'agentic-cicd-${{ (github.event.issue.number || inputs.issue_number) && format(''feature/issue-{0}'', github.event.issue.number || inputs.issue_number) || github.ref_name }}'
@@ -42,105 +42,31 @@ jobs:
       pull-requests: write
       copilot-requests: write
     outputs:
-      status: '${{ steps.run_agents.outputs.status }}'
-      issue: '${{ steps.context.outputs.issue }}'
-      branch: '${{ steps.context.outputs.branch }}'
-      head: '${{ steps.run_agents.outputs.head }}'
-      policy: '${{ steps.context.outputs.policy }}'
-      pr: '${{ steps.run_agents.outputs.pr }}'
+      status: ${{ steps.agents.outputs.status }}
+      issue: ${{ steps.agents.outputs.issue }}
+      branch: ${{ steps.agents.outputs.branch }}
+      head: ${{ steps.agents.outputs.head }}
+      policy: ${{ steps.agents.outputs.policy }}
+      pr: ${{ steps.agents.outputs.pr }}
     steps:
-      - name: Set up Node for Copilot Free probe
-        if: inputs.copilot_probe == true
-        uses: actions/setup-node@v7
-        with: {node-version: '22', package-manager-cache: false}
-      - name: Probe built-in Copilot access without checkout or tools
-        if: inputs.copilot_probe == true
-        shell: bash
-        env:
-          GITHUB_TOKEN: '${{ github.token }}'
-        run: |
-          set -euo pipefail
-          npm install -g @github/copilot@1.0.128
-          result="$(timeout 60 copilot --model=auto --no-auto-update --no-ask-user --disable-builtin-mcps --disable-mcp-server computer-use --deny-tool=shell,write -s -p 'Reply with exactly COPILOT_OK. Do not use tools.')"
-          [[ "$(tr -d '\r' <<< "$result" | xargs)" == COPILOT_OK ]] || { echo "::error::Copilot returned unexpected probe text."; exit 1; }
-          echo 'Built-in GITHUB_TOKEN and Copilot Auto worked. No issue, PR, approval or deployment was touched.' | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v6
-        if: inputs.copilot_probe != true
         with: {ref: main, persist-credentials: false}
-      - name: Checkout the pinned Agent CI/CD Catalog
-        if: inputs.copilot_probe != true
+      - name: Fetch pinned catalog
         uses: actions/checkout@v6
         with:
           repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
+          token: '${{ secrets.CATALOG_READ_TOKEN || github.token }}'
           persist-credentials: false
-      - name: Resolve task context on trusted main
-        if: inputs.copilot_probe != true
-        id: context
-        shell: bash
-        env:
-          GH_TOKEN: '${{ github.token }}'
-          MANUAL_ISSUE: '${{ inputs.issue_number }}'
-        run: bash "$CATALOG_ROOT/scripts/task-context.sh"
-      - uses: actions/setup-python@v6
-        if: inputs.copilot_probe != true
-        with: {python-version: '3.12'}
-      - uses: actions/setup-node@v7
-        if: inputs.copilot_probe != true
-        with: {node-version: '22', package-manager-cache: false}
-      - name: Install pinned dependencies
-        if: inputs.copilot_probe != true
-        run: |
-          python3 -m pip install -r "$CATALOG_ROOT/requirements-demo.txt"
-          npm install -g @github/copilot@1.0.128
-          copilot --version
-      - name: Verify the catalog pin and resolve project reviewers
-        if: inputs.copilot_probe != true
-        id: catalog
-        run: python3 "$CATALOG_ROOT/scripts/agents.py" catalog
-      - uses: actions/checkout@v6
-        if: inputs.copilot_probe != true
-        with:
-          ref: '${{ steps.context.outputs.head }}'
-          path: candidate
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Apply catalog phases, triggers and path filters
-        if: inputs.copilot_probe != true
-        id: agents
-        shell: bash
-        env:
-          TASK_FEATURE_BRANCH: '${{ steps.context.outputs.branch }}'
-          COMMAND_MODE: '${{ steps.context.outputs.mode }}'
-        run: bash "$CATALOG_ROOT/scripts/prepare-pre.sh"
       - name: Run pre-deploy agents
-        if: inputs.copilot_probe != true
-        id: run_agents
-        shell: bash
+        id: agents
+        uses: ./catalog/.github/actions/pre-deploy
         env:
-          GITHUB_TOKEN: '${{ github.token }}'
-          COPILOT_GITHUB_TOKEN: '${{ secrets.DEMO_COPILOT_TOKEN }}'
-          TASK_ISSUE_NUMBER: '${{ steps.context.outputs.issue }}'
-          RESUME_COMMENT_ID: '${{ steps.context.outputs.resume_id }}'
-          TASK_FEATURE_BRANCH: '${{ steps.context.outputs.branch }}'
-          TASK_HEAD_SHA: '${{ steps.context.outputs.head }}'
-          ALLOWED_REVIEWERS: '${{ steps.catalog.outputs.reviewers }}'
-          ENABLED_AGENTS: '${{ steps.agents.outputs.agents }}'
-          COMMAND_MODE: '${{ steps.context.outputs.mode }}'
-        run: bash "$CATALOG_ROOT/scripts/pre-deploy.sh"
-      - name: Save pre-deploy evidence
-        if: always() && inputs.copilot_probe != true
-        uses: actions/upload-artifact@v4
+          COPILOT_GITHUB_TOKEN: ${{ secrets.DEMO_COPILOT_TOKEN }}
         with:
-          name: pre-deploy-evidence
-          path: |
-            run-evidence/changed.txt
-            run-evidence/agent-test.patch
-            run-evidence/pytest.log
-            run-evidence/pr-report.md
-          if-no-files-found: ignore
-          retention-days: 3
+          issue_number: ${{ inputs.issue_number }}
+          copilot_probe: ${{ inputs.copilot_probe == true && 'true' || 'false' }}
 
   approval:
     name: 2 · DEV human approval
@@ -150,8 +76,8 @@ jobs:
     permissions: {}
     environment: dev
     steps:
-      - run: echo "DEV approval job released by GitHub."
-  
+      - run: echo "DEV approval recorded."
+
   build_deploy:
     name: 3 · CI/CD build and deploy (echo only)
     needs: [pre_deploy, approval]
@@ -160,27 +86,22 @@ jobs:
       actions: read
       contents: read
     steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: '${{ needs.pre_deploy.outputs.policy }}'
-          persist-credentials: false
-      - name: Checkout the pinned Agent CI/CD Catalog
+      - name: Fetch pinned catalog
         uses: actions/checkout@v6
         with:
           repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
+          token: '${{ secrets.CATALOG_READ_TOKEN || github.token }}'
           persist-credentials: false
-      - name: Verify native approval; echo build and deploy
+      - name: Run approved echo deployment
         shell: bash
         env:
-          GH_TOKEN: '${{ github.token }}'
-          TASK_FEATURE_BRANCH: '${{ needs.pre_deploy.outputs.branch }}'
-          TASK_HEAD_SHA: '${{ needs.pre_deploy.outputs.head }}'
-          PR_URL: '${{ needs.pre_deploy.outputs.pr }}'
+          GH_TOKEN: ${{ github.token }}
+          TASK_FEATURE_BRANCH: ${{ needs.pre_deploy.outputs.branch }}
+          TASK_HEAD_SHA: ${{ needs.pre_deploy.outputs.head }}
+          PR_URL: ${{ needs.pre_deploy.outputs.pr }}
         run: bash "$CATALOG_ROOT/scripts/build-deploy.sh"
-      - uses: actions/upload-artifact@v4
-        with: {name: simulated-dev, path: deploy-evidence.txt, retention-days: 3}
 
   post_deploy:
     name: 4 · Post-deploy documentation agent
@@ -193,40 +114,23 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: '${{ needs.pre_deploy.outputs.policy }}'
+          ref: ${{ needs.pre_deploy.outputs.policy }}
           persist-credentials: false
-      - name: Checkout the pinned Agent CI/CD Catalog
+      - name: Fetch pinned catalog
         uses: actions/checkout@v6
         with:
           repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
+          token: '${{ secrets.CATALOG_READ_TOKEN || github.token }}'
           persist-credentials: false
-      - uses: actions/setup-python@v6
-        with: {python-version: '3.12'}
-      - uses: actions/setup-node@v7
-        with: {node-version: '22', package-manager-cache: false}
-      - name: Install and resolve the project profile
-        id: catalog
-        run: |
-          python3 -m pip install PyYAML==6.0.2
-          npm install -g @github/copilot@1.0.128
-          python3 "$CATALOG_ROOT/scripts/agents.py" catalog
-      - uses: actions/download-artifact@v4
-        with: {name: simulated-dev, path: evidence}
-      - uses: actions/download-artifact@v4
-        with: {name: pre-deploy-evidence, path: pre-evidence}
-      - name: Resolve post-deploy triggers
-        id: post_agents
+      - name: Run post-deploy agents
+        uses: ./catalog/.github/actions/post-deploy
         env:
-          TASK_FEATURE_BRANCH: '${{ needs.pre_deploy.outputs.branch }}'
-        run: python3 "$CATALOG_ROOT/scripts/agents.py" prepare post_deploy "$PWD" "$GITHUB_EVENT_NAME" "$TASK_FEATURE_BRANCH" pre-evidence/changed.txt
-      - name: Generate Markdown deployment notes
-        shell: bash
-        env:
-          GITHUB_TOKEN: '${{ github.token }}'
-          COPILOT_GITHUB_TOKEN: '${{ secrets.DEMO_COPILOT_TOKEN }}'
-          ENABLED_AGENTS: '${{ steps.post_agents.outputs.agents }}'
-        run: bash "$CATALOG_ROOT/scripts/post-deploy.sh"
-      - uses: actions/upload-artifact@v4
-        with: {name: deployment-notes, path: 'evidence/*.md', retention-days: 3}
+          COPILOT_GITHUB_TOKEN: ${{ secrets.DEMO_COPILOT_TOKEN }}
+        with:
+          task_branch: ${{ needs.pre_deploy.outputs.branch }}
+          task_issue: ${{ needs.pre_deploy.outputs.issue }}
+          task_head: ${{ needs.pre_deploy.outputs.head }}
+          policy_sha: ${{ needs.pre_deploy.outputs.policy }}
+          task_pr: ${{ needs.pre_deploy.outputs.pr }}
