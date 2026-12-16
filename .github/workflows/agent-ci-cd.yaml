@@ -17,7 +17,8 @@ on:
         default: false
 permissions: {}
 env:
-  CATALOG_REF: 6bd41068a9a90cad66a3e91878c014ffcbac18ba
+  CATALOG_REPOSITORY: Purna88836/Agent-CICD-Catalog
+  CATALOG_REF: 989f62b0746f917e9c759e3e14403a1ee51b2930
   CATALOG_ROOT: '${{ github.workspace }}/catalog'
 concurrency:
   group: 'agentic-cicd-${{ (github.event.issue.number || inputs.issue_number) && format(''feature/issue-{0}'', github.event.issue.number || inputs.issue_number) || github.ref_name }}'
@@ -70,7 +71,7 @@ jobs:
         if: inputs.copilot_probe != true
         uses: actions/checkout@v6
         with:
-          repository: Purna88836/Agent-CICD-Catalog
+          repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
           persist-credentials: false
@@ -94,7 +95,7 @@ jobs:
           python3 -m pip install -r "$CATALOG_ROOT/requirements-demo.txt"
           npm install -g @github/copilot@1.0.128
           copilot --version
-      - name: Read catalog ref and reviewers from profile
+      - name: Verify the catalog pin and resolve project reviewers
         if: inputs.copilot_probe != true
         id: catalog
         run: python3 "$CATALOG_ROOT/scripts/agents.py" catalog
@@ -166,7 +167,7 @@ jobs:
       - name: Checkout the pinned Agent CI/CD Catalog
         uses: actions/checkout@v6
         with:
-          repository: Purna88836/Agent-CICD-Catalog
+          repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
           persist-credentials: false
@@ -197,7 +198,7 @@ jobs:
       - name: Checkout the pinned Agent CI/CD Catalog
         uses: actions/checkout@v6
         with:
-          repository: Purna88836/Agent-CICD-Catalog
+          repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
           persist-credentials: false

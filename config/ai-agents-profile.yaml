@@ -1,10 +1,6 @@
-schema_version: "1.0"
 project:
   id: discount-demo
   name: Synthetic Discount Demo
-catalog:
-  repository: Purna88836/Agent-CICD-Catalog
-  ref: 6bd41068a9a90cad66a3e91878c014ffcbac18ba
 agents:
   pre_deploy:
     - {id: taskcompliance, enabled: true}
@@ -13,7 +9,10 @@ agents:
   post_deploy:
     - {id: documentation, enabled: true}
 humans:
-  - {id: owner, name: Poorna, role: Reviewer, github_username: Purna88836}
-escalation:
-  requirement_clarification: {humans: [owner]}
-  code_review: {humans: [owner]}
+  - {id: product-owner, name: Poorna (Product), role: Product Owner, github_username: Purna88836}
+  - {id: developer, name: Poorna (Engineering), role: Developer, github_username: Purna88836}
+  - {id: architect, name: Poorna (Architecture), role: Architect, github_username: Purna88836}
+escalations:
+  requirement_clarification: {humans: [product-owner]}
+  code_review: {humans: [developer, architect]}
+  architecture_decision: {humans: [architect]}
