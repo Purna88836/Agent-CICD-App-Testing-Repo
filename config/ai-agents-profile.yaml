@@ -4,10 +4,11 @@ project:
   name: Synthetic Discount Demo
 catalog:
   repository: Purna88836/Agent-CICD-Catalog
-  ref: d729b1c12d15ea0f88f11bf4c31228aa240da3b4
+  ref: 6e13b7912175e42f0a4813c157ed33c929b38c34
 agents:
   pre_deploy:
     - {id: taskcompliance, enabled: true}
+    - {id: issue-development, enabled: true}
     - {id: pytest, enabled: true}
   post_deploy:
     - {id: documentation, enabled: true}

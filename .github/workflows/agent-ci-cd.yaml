@@ -13,7 +13,7 @@ on:
         type: string
 permissions: {}
 env:
-  CATALOG_REF: d729b1c12d15ea0f88f11bf4c31228aa240da3b4
+  CATALOG_REF: 6e13b7912175e42f0a4813c157ed33c929b38c34
   CATALOG_ROOT: '${{ github.workspace }}/catalog'
 concurrency:
   group: 'agentic-cicd-${{ (github.event.issue.number || inputs.issue_number) && format(''feature/issue-{0}'', github.event.issue.number || inputs.issue_number) || github.ref_name }}'
@@ -26,11 +26,12 @@ jobs:
       (github.event_name == 'push' && github.actor == github.repository_owner)
       || (github.event_name == 'workflow_dispatch' && github.actor == github.repository_owner && github.ref_name == 'main')
       || (github.event_name == 'issue_comment' && !github.event.issue.pull_request
-        && github.event.comment.author_association == 'OWNER' && startsWith(github.event.comment.body, '/resume '))
+        && github.event.comment.author_association == 'OWNER' &&
+        (startsWith(github.event.comment.body, '/resume ') || github.event.comment.body == '/develop' || github.event.comment.body == '/auto-pilot'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
       actions: read
       issues: write
       pull-requests: write
@@ -39,7 +40,7 @@ jobs:
       status: '${{ steps.run_agents.outputs.status }}'
       issue: '${{ steps.context.outputs.issue }}'
       branch: '${{ steps.context.outputs.branch }}'
-      head: '${{ steps.context.outputs.head }}'
+      head: '${{ steps.run_agents.outputs.head }}'
       policy: '${{ steps.context.outputs.policy }}'
       pr: '${{ steps.run_agents.outputs.pr }}'
     steps:
@@ -82,6 +83,7 @@ jobs:
         shell: bash
         env:
           TASK_FEATURE_BRANCH: '${{ steps.context.outputs.branch }}'
+          COMMAND_MODE: '${{ steps.context.outputs.mode }}'
         run: bash "$CATALOG_ROOT/scripts/prepare-pre.sh"
       - name: Run Task Compliance and Pytest agents
         id: run_agents
@@ -94,6 +96,7 @@ jobs:
           TASK_HEAD_SHA: '${{ steps.context.outputs.head }}'
           ALLOWED_REVIEWERS: '${{ steps.catalog.outputs.reviewers }}'
           ENABLED_AGENTS: '${{ steps.agents.outputs.agents }}'
+          COMMAND_MODE: '${{ steps.context.outputs.mode }}'
         run: bash "$CATALOG_ROOT/scripts/pre-deploy.sh"
       - name: Save pre-deploy evidence
         if: always()
@@ -104,6 +107,7 @@ jobs:
             run-evidence/changed.txt
             run-evidence/agent-test.patch
             run-evidence/pytest.log
+            run-evidence/pr-report.md
           if-no-files-found: ignore
           retention-days: 3
 
