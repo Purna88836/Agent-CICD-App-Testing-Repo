@@ -51,13 +51,22 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {ref: main, persist-credentials: false}
+      - name: Check catalog access configuration
+        shell: bash
+        env:
+          CATALOG_ACCESS_READY: ${{ secrets.CATALOG_READ_TOKEN != '' }}
+        run: |
+          if [[ "$CATALOG_ACCESS_READY" != true ]]; then
+            echo "::error::Add the read-only CATALOG_READ_TOKEN in the app repo's Actions secrets."
+            exit 1
+          fi
       - name: Fetch pinned catalog
         uses: actions/checkout@v6
         with:
           repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
-          token: '${{ secrets.CATALOG_READ_TOKEN || github.token }}'
+          token: '${{ secrets.CATALOG_READ_TOKEN }}'
           persist-credentials: false
       - name: Run pre-deploy agents
         id: agents
@@ -92,7 +101,7 @@ jobs:
           repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
-          token: '${{ secrets.CATALOG_READ_TOKEN || github.token }}'
+          token: '${{ secrets.CATALOG_READ_TOKEN }}'
           persist-credentials: false
       - name: Run approved echo deployment
         shell: bash
@@ -122,7 +131,7 @@ jobs:
           repository: '${{ env.CATALOG_REPOSITORY }}'
           ref: '${{ env.CATALOG_REF }}'
           path: catalog
-          token: '${{ secrets.CATALOG_READ_TOKEN || github.token }}'
+          token: '${{ secrets.CATALOG_READ_TOKEN }}'
           persist-credentials: false
       - name: Run post-deploy agents
         uses: ./catalog/.github/actions/post-deploy
