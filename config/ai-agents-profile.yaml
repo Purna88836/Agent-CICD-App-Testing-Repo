@@ -4,14 +4,13 @@ project:
   name: Synthetic Discount Demo
 catalog:
   repository: Purna88836/Agent-CICD-Catalog
-  ref: c4f4af85e2f1f54814ff315398e7a79fa4063521
+  ref: 3b90063ff321d045bfe983846234121dbbe5f944
 agents:
   pre_deploy:
-    - {id: requirements, enabled: true}
-    - {id: pr-review, enabled: true}
-    - {id: unit-testing, enabled: true}
+    - {id: taskcompliance, enabled: true}
+    - {id: pytest, enabled: true}
   post_deploy:
-    - {id: deployment-validation, enabled: true}
+    - {id: documentation, enabled: true}
 humans:
   - {id: owner, name: Poorna, role: Reviewer, github_username: Purna88836}
 escalation:
