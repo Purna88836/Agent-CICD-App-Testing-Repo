@@ -1,4 +1,4 @@
-export const MAX_DISCOUNT_PERCENT = 100;
+export const MAX_DISCOUNT_PERCENT = 25;
 export function totalAfterDiscount(subtotalCents, discountPercent) {
   if (!Number.isSafeInteger(subtotalCents) || subtotalCents < 0) throw new RangeError('Invalid subtotal');
   if (!Number.isInteger(discountPercent) || discountPercent < 0 || discountPercent > MAX_DISCOUNT_PERCENT) throw new RangeError('Invalid discount');
