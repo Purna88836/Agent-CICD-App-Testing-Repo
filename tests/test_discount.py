@@ -1,4 +1,4 @@
-"""Acceptance tests for the 25 percent discount cap."""
+"""Synthetic demo acceptance tests: lower and upper discount bounds."""
 
 import pytest
 
