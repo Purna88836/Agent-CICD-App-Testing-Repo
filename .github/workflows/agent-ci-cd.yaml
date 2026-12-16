@@ -8,12 +8,16 @@ on:
   workflow_dispatch:
     inputs:
       issue_number:
-        required: true
-        description: 'Open GitHub task number; uses feature/issue-N'
+        required: false
+        description: 'Open GitHub task number; required for a normal run'
         type: string
+      copilot_probe:
+        description: 'Test built-in Copilot access only; no issue, PR, approval or deployment'
+        type: boolean
+        default: false
 permissions: {}
 env:
-  CATALOG_REF: 6e13b7912175e42f0a4813c157ed33c929b38c34
+  CATALOG_REF: 6bd41068a9a90cad66a3e91878c014ffcbac18ba
   CATALOG_ROOT: '${{ github.workspace }}/catalog'
 concurrency:
   group: 'agentic-cicd-${{ (github.event.issue.number || inputs.issue_number) && format(''feature/issue-{0}'', github.event.issue.number || inputs.issue_number) || github.ref_name }}'
@@ -29,7 +33,7 @@ jobs:
         && github.event.comment.author_association == 'OWNER' &&
         (startsWith(github.event.comment.body, '/resume ') || github.event.comment.body == '/develop' || github.event.comment.body == '/auto-pilot'))
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: write
       actions: read
@@ -44,9 +48,26 @@ jobs:
       policy: '${{ steps.context.outputs.policy }}'
       pr: '${{ steps.run_agents.outputs.pr }}'
     steps:
+      - name: Set up Node for Copilot Free probe
+        if: inputs.copilot_probe == true
+        uses: actions/setup-node@v7
+        with: {node-version: '22', package-manager-cache: false}
+      - name: Probe built-in Copilot access without checkout or tools
+        if: inputs.copilot_probe == true
+        shell: bash
+        env:
+          GITHUB_TOKEN: '${{ github.token }}'
+        run: |
+          set -euo pipefail
+          npm install -g @github/copilot@1.0.128
+          result="$(timeout 60 copilot --model=auto --no-auto-update --no-ask-user --disable-builtin-mcps --disable-mcp-server computer-use --deny-tool=shell,write -s -p 'Reply with exactly COPILOT_OK. Do not use tools.')"
+          [[ "$(tr -d '\r' <<< "$result" | xargs)" == COPILOT_OK ]] || { echo "::error::Copilot returned unexpected probe text."; exit 1; }
+          echo 'Built-in GITHUB_TOKEN and Copilot Auto worked. No issue, PR, approval or deployment was touched.' | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v6
+        if: inputs.copilot_probe != true
         with: {ref: main, persist-credentials: false}
       - name: Checkout the pinned Agent CI/CD Catalog
+        if: inputs.copilot_probe != true
         uses: actions/checkout@v6
         with:
           repository: Purna88836/Agent-CICD-Catalog
@@ -54,6 +75,7 @@ jobs:
           path: catalog
           persist-credentials: false
       - name: Resolve task context on trusted main
+        if: inputs.copilot_probe != true
         id: context
         shell: bash
         env:
@@ -61,24 +83,30 @@ jobs:
           MANUAL_ISSUE: '${{ inputs.issue_number }}'
         run: bash "$CATALOG_ROOT/scripts/task-context.sh"
       - uses: actions/setup-python@v6
+        if: inputs.copilot_probe != true
         with: {python-version: '3.12'}
       - uses: actions/setup-node@v7
+        if: inputs.copilot_probe != true
         with: {node-version: '22', package-manager-cache: false}
       - name: Install pinned dependencies
+        if: inputs.copilot_probe != true
         run: |
           python3 -m pip install -r "$CATALOG_ROOT/requirements-demo.txt"
           npm install -g @github/copilot@1.0.128
           copilot --version
       - name: Read catalog ref and reviewers from profile
+        if: inputs.copilot_probe != true
         id: catalog
         run: python3 "$CATALOG_ROOT/scripts/agents.py" catalog
       - uses: actions/checkout@v6
+        if: inputs.copilot_probe != true
         with:
           ref: '${{ steps.context.outputs.head }}'
           path: candidate
           fetch-depth: 0
           persist-credentials: false
       - name: Apply catalog phases, triggers and path filters
+        if: inputs.copilot_probe != true
         id: agents
         shell: bash
         env:
@@ -86,12 +114,14 @@ jobs:
           COMMAND_MODE: '${{ steps.context.outputs.mode }}'
         run: bash "$CATALOG_ROOT/scripts/prepare-pre.sh"
       - name: Run Task Compliance and Pytest agents
+        if: inputs.copilot_probe != true
         id: run_agents
         shell: bash
         env:
           GITHUB_TOKEN: '${{ github.token }}'
           COPILOT_GITHUB_TOKEN: '${{ secrets.DEMO_COPILOT_TOKEN }}'
           TASK_ISSUE_NUMBER: '${{ steps.context.outputs.issue }}'
+          RESUME_COMMENT_ID: '${{ steps.context.outputs.resume_id }}'
           TASK_FEATURE_BRANCH: '${{ steps.context.outputs.branch }}'
           TASK_HEAD_SHA: '${{ steps.context.outputs.head }}'
           ALLOWED_REVIEWERS: '${{ steps.catalog.outputs.reviewers }}'
@@ -99,7 +129,7 @@ jobs:
           COMMAND_MODE: '${{ steps.context.outputs.mode }}'
         run: bash "$CATALOG_ROOT/scripts/pre-deploy.sh"
       - name: Save pre-deploy evidence
-        if: always()
+        if: always() && inputs.copilot_probe != true
         uses: actions/upload-artifact@v4
         with:
           name: pre-deploy-evidence
