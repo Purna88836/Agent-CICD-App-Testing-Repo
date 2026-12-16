@@ -11,3 +11,8 @@ test('rejects invalid inputs', () => {
   assert.throws(() => totalAfterDiscount(2000, 101), RangeError);
   assert.throws(() => totalAfterDiscount(2000, -1), RangeError);
 });
+
+test('accepts the approved cap and rejects a higher discount', () => {
+  assert.equal(totalAfterDiscount(2000, 25), 1500);
+  assert.throws(() => totalAfterDiscount(2000, 26), RangeError);
+});
