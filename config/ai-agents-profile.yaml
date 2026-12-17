@@ -1,6 +1,7 @@
 project:
   id: discount-demo
   name: Synthetic Discount Demo
+  dependecies: [app-infra, app-backend]
 agents:
   pre_deploy:
     - {id: taskcompliance, enabled: true}
